@@ -1,46 +1,62 @@
 export PATH="/opt/homebrew/bin:$PATH"
-export VAULT_ADDR="https://vault.adjust.com"
-source ~/.ssh/ssh_helper.sh
 
-# Alias for ics_combine command
-alias gen_cal="~/SYNCTHING/PERSONAL/05_SRC/binaries/ics_combine ~/SYNCTHING/PERSONAL/01_CALENDAR/"
+### MY FOLDERS
+export SYNCTH="$HOME/SYNCTHING/PERSONAL/"
+export MY_NOTES="$SYNCTH/00_NOTES/"
+export MY_CAL="$SYNCTH/01_CALENDAR/"
+export MY_BIN="$SYNCTH/05_SRC/binaries/"
 
-# Ask my notes with RAG
-ragask() {
-    local no_index=false
+###
+### PERSONAL COMMANDS
+###
 
-    if [[ "$1" == "--no-index" ]]; then
-        no_index=true
-        shift
-    fi
-
-    if [[ "$no_index" == false ]]; then
-        ~/SYNCTHING_FOLDER/src/binaries/rag index ~/SYNCTHING_FOLDER/NOTES2/ || return
-    fi
-
-    ~/SYNCTHING_FOLDER/src/binaries/rag ask "$*" \
-        --root ~/SYNCTHING_FOLDER/NOTES2/ \
-        --json | jq -r '.answer' #'.answer, .sources'
-}
-
-# OpenCode host client connected to the Docker deployment.
-export PATH="/Users/alko/src/opencode/opencode_in_docker/bin:$PATH"
-
-# Select the current (or supplied) directory as the Docker OpenCode workspace.
-alias oc='/Users/alko/src/opencode/opencode_in_docker/scripts/oc.sh'
+alias gencal="$MY_BIN/ics_combine $MY_CAL"
 
 alias dotfiles='/usr/bin/git --git-dir=$HOME/.dotfiles_config/ --work-tree=$HOME'
 
-# Personal shell preferences
+# Ask my notes with RAG. Pass --no-index to skip rebuilding the notes index.
+ragask() {
+  local no_index=false
+
+  if [[ "$1" == "--no-index" ]]; then
+    no_index=true
+    shift
+  fi
+
+  if [[ "$no_index" == false ]]; then
+    "$MY_BIN/rag" index "$MY_NOTES" || return
+  fi
+
+  "$MY_BIN/rag" ask "$*" \
+    --root "$MY_NOTES" \
+    --json | jq -r '.answer'
+}
+
+nf() {
+  local TAG="$1"
+  local case_flag=(-i)
+
+  [[ "$2" == "-s" ]] && case_flag=()
+
+  find . -type f -not -path '*/.*' -print0 |
+    while IFS= read -r -d '' f; do
+      [[ "${f:l}" == *"${TAG:l}"* ]] && [[ "$2" != "-s" ]] ||
+        rg -IqF "${case_flag[@]}" -- "$TAG" "$f" && echo "$f"
+    done
+}
+
+### SHELL PREFERENCES
 export EDITOR="nvim"
-# Ctrl-D normally sends EOF at an empty prompt.  IGNORE_EOF only delays that
+# Ctrl-D normally sends EOF at an empty prompt. IGNORE_EOF only delays that
 # exit after repeated presses, so make Ctrl-D a no-op in the line editor.
 setopt IGNORE_EOF
 zle -N ignore-eof
 ignore-eof() {}
 bindkey '^D' ignore-eof
-export PATH="$HOME/.tmux/plugins/tmuxifier/bin:$PATH"
+export FZF_DEFAULT_OPTS="--height=70% --layout=reverse --info=inline --border --margin=1 --padding=1"
 
+# Tmuxifier (kept at the end because it is rarely adjusted).
+export PATH="$HOME/.tmux/plugins/tmuxifier/bin:$PATH"
 if command -v tmuxifier >/dev/null 2>&1; then
   eval "$(tmuxifier init -)"
 
@@ -55,24 +71,3 @@ if command -v tmuxifier >/dev/null 2>&1; then
 
   alias tm='tmuxifier load-session '
 fi
-
-alias gl='git log --oneline --graph'
-alias n='nvim "$(fzf)"'
-export FZF_DEFAULT_OPTS="--height=70% --layout=reverse --info=inline --border --margin=1 --padding=1"
-
-echo "\\n"
-echo "nf - notes_find - find a token in notes"
-echo "\\n"
-
-nf() {
-  local TAG="$1"
-  local case_flag=(-i)
-
-  [[ "$2" == "-s" ]] && case_flag=()
-
-  find . -type f -not -path '*/.*' -print0 |
-    while IFS= read -r -d '' f; do
-      [[ "${f:l}" == *"${TAG:l}"* ]] && [[ "$2" != "-s" ]] ||
-        rg -IqF "${case_flag[@]}" -- "$TAG" "$f" && echo "$f"
-    done
-}
